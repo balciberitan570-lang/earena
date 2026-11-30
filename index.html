@@ -6,44 +6,363 @@
   <title>eArena — eFootball Tarzı Futbol Oyunu</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#050a14; color:#f8fafc; font-family:Inter,system-ui,sans-serif; }
-    .hud { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#0d162b; border-bottom:1px solid rgba(255,255,255,0.12); }
-    canvas { display:block; width:100%; height:calc(100vh - 46px); touch-action:none; }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050a14; color: #f8fafc; font-family: 'Inter', system-ui, sans-serif; }
+    .app-shell { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; }
+    .hud-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.75rem; background: #0b1324; border-bottom: 1px solid rgba(148,163,184,0.2); z-index: 20; }
+    .scoreboard { display: flex; align-items: center; gap: 0.45rem; background: #020617; border: 1px solid rgba(56,189,248,0.35); border-radius: 0.75rem; padding: 0.25rem 0.6rem; }
+    .score-num { font-weight: 900; font-size: 1rem; padding: 0.1rem 0.45rem; border-radius: 0.45rem; background: rgba(255,255,255,0.08); min-width: 1.65rem; text-align: center; }
+    .clock-pill { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 0.85rem; color: #38bdf8; padding: 0.15rem 0.45rem; border-radius: 0.5rem; background: rgba(56,189,248,0.12); }
+    .stage-wrap { position: relative; flex: 1; width: 100%; min-height: 0; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .goal-banner { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; z-index: 25; background: rgba(2,6,23,0.62); }
+    .goal-banner.active { display: flex; }
+    .goal-card { background: linear-gradient(135deg,#0e7490,#581c87); border: 2px solid rgba(255,255,255,0.35); border-radius: 1.25rem; padding: 1rem 1.75rem; text-align: center; }
+    .overlay-modal { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 0.75rem; background: rgba(3,7,18,0.8); backdrop-filter: blur(6px); overflow-y: auto; }
+    .overlay-modal.hidden { display: none; }
+    .modal-panel { width: 100%; max-width: 740px; max-height: 92vh; overflow-y: auto; background: #0b1222; border: 1px solid rgba(148,163,184,0.22); border-radius: 1.25rem; padding: 1rem; }
+    .touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 15; display: flex; justify-content: space-between; align-items: flex-end; padding: 0.8rem 1rem; }
+    .joy-base { pointer-events: auto; position: relative; width: 108px; height: 108px; border-radius: 9999px; background: rgba(15,23,42,0.58); border: 2px solid rgba(255,255,255,0.24); }
+    .joy-stick { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin-top: -22px; margin-left: -22px; border-radius: 9999px; background: radial-gradient(circle at 30% 30%,#7dd3fc,#0284c7); border: 2px solid rgba(255,255,255,0.75); }
+    .action-pad { pointer-events: auto; display: grid; grid-template-columns: repeat(2,60px); gap: 0.55rem; }
+    .pad-btn { width: 60px; height: 60px; border-radius: 9999px; font-weight: 900; font-size: 0.8rem; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px solid rgba(255,255,255,0.32); }
   </style>
 </head>
 <body>
-  <div class="hud">
-    <strong>eArena</strong>
-    <span id="skor">0 - 0</span>
-    <button id="yenileBtn" type="button" style="padding:4px 10px;border-radius:8px;background:#0284c7;color:#fff;border:none;font-weight:700;">Yenile</button>
+  <div class="app-shell">
+    <header class="hud-bar">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="px-2 py-0.5 rounded-lg text-xs font-black bg-gradient-to-r from-sky-500 to-purple-600 text-white">eARENA</span>
+        <span id="starBadge" class="hidden sm:inline-block text-xs font-semibold text-slate-300 truncate">Yıldız: K. Mbappé</span>
+      </div>
+      <div class="scoreboard">
+        <span id="homeNameHud" class="text-xs font-extrabold text-sky-300 truncate max-w-[74px]">MAVİ YILDIZ</span>
+        <span id="score1" class="score-num text-white">0</span>
+        <span id="clockText" class="clock-pill">02:30</span>
+        <span id="score2" class="score-num text-white">0</span>
+        <span id="awayNameHud" class="text-xs font-extrabold text-rose-300 truncate max-w-[74px]">KIRMIZI FIRTINA</span>
+      </div>
+      <button id="pauseBtn" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600/60 text-white">Menü</button>
+    </header>
+    <main class="stage-wrap">
+      <canvas id="gameCanvas"></canvas>
+      <div id="goalBanner" class="goal-banner">
+        <div class="goal-card">
+          <div id="bannerTitle" class="text-3xl font-black text-amber-300">GOL!</div>
+          <div id="bannerSub" class="text-sm font-semibold text-white mt-1">Harika vuruş!</div>
+        </div>
+      </div>
+      <div id="touchControls" class="touch-controls">
+        <div id="joyBase" class="joy-base"><div id="joyStick" class="joy-stick"></div></div>
+        <div class="action-pad">
+          <button id="btnDash" type="button" class="pad-btn bg-amber-500/90"><span>HIZ</span><span class="text-[9px] opacity-85">SHIFT</span></button>
+          <button id="btnSwitch" type="button" class="pad-btn bg-purple-600/90"><span>DEĞİŞ</span><span class="text-[9px] opacity-85">Q</span></button>
+          <button id="btnPass" type="button" class="pad-btn bg-sky-600/90"><span>PAS</span><span class="text-[9px] opacity-85">J</span></button>
+          <button id="btnShoot" type="button" class="pad-btn bg-emerald-600/90"><span>ŞUT</span><span class="text-[9px] opacity-85">K</span></button>
+        </div>
+      </div>
+      <div id="menuModal" class="overlay-modal">
+        <div class="modal-panel space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-700/70 pb-2.5">
+            <div>
+              <h1 class="text-lg sm:text-xl font-black text-white">eArena Futbol — Kadro & Maç Ayarları</h1>
+              <p class="text-[11px] text-slate-400">Analog / WASD: Hareket • PAS: Pas/Baskı • ŞUT: Şut • HIZ: Sprint • DEĞİŞ: Oyuncu</p>
+            </div>
+            <span id="statusTag" class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">HAZIR</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="bg-slate-900/80 border border-slate-700/60 rounded-xl p-2.5">
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">TAKIMIN</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-team="blue" class="team-btn py-1.5 px-2 rounded-lg text-xs font-extrabold border bg-sky-600 border-sky-300 text-white">Mavi Yıldız</button>
+                <button type="button" data-team="gold" class="team-btn py-1.5 px-2 rounded-lg text-xs font-extrabold border bg-slate-800 border-slate-700 text-slate-200">Altın Kartal</button>
+              </div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-700/60 rounded-xl p-2.5">
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">ZORLUK</label>
+              <select id="difficultySelect" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white">
+                <option value="regular">Normal</option>
+                <option value="top" selected>Üst Düzey</option>
+                <option value="superstar">Süper Yıldız</option>
+              </select>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-700/60 rounded-xl p-2.5">
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">SÜRE</label>
+              <select id="durationSelect" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white">
+                <option value="90">90 Saniye</option>
+                <option value="150" selected>150 Saniye</option>
+                <option value="240">240 Saniye</option>
+              </select>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-700/60 rounded-xl p-2.5">
+            <div class="text-[11px] font-bold text-slate-300 mb-1.5">YILDIZ OYUNCU SEÇ</div>
+            <div id="starGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5"></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button id="resumeBtn" type="button" class="hidden px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-700 text-white">Devam Et</button>
+            <button id="startMatchBtn" type="button" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-sky-500 to-purple-600 text-white">Maçı Başlat</button>
+          </div>
+        </div>
+      </div>
+    </main>
   </div>
-  <canvas id="c"></canvas>
   <script>
-    const c = document.getElementById('c');
-    const ctx = c.getContext('2d');
-    let w = 800, h = 450;
-    function resize(){ w = c.width = c.clientWidth || 800; h = c.height = c.clientHeight || 450; }
-    window.addEventListener('resize', resize); resize();
-    let bx = w/2, by = h/2, vx = 220, vy = 160, s1 = 0, s2 = 0;
-    let py = h/2;
-    c.addEventListener('pointermove', (e)=>{ const r = c.getBoundingClientRect(); py = e.clientY - r.top; });
-    document.getElementById('yenileBtn').onclick = ()=>{ s1=0; s2=0; bx=w/2; by=h/2; document.getElementById('skor').textContent='0 - 0'; };
-    let last = performance.now();
-    function loop(now){
-      const dt = Math.min(0.05, (now - last)/1000); last = now;
-      bx += vx * dt; by += vy * dt;
-      if(by < 20 || by > h - 20) vy *= -1;
-      if(bx < 40 && Math.abs(by - py) < 55) vx = Math.abs(vx);
-      if(bx > w - 40) vx = -Math.abs(vx);
-      if(bx < 0){ s2++; bx = w/2; by = h/2; vx = 220; document.getElementById('skor').textContent = s1 + ' - ' + s2; }
-      ctx.fillStyle = '#14532d'; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.strokeRect(20, 20, w-40, h-40);
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(26, py - 45, 12, 90);
-      ctx.fillStyle = '#f87171'; ctx.fillRect(w - 38, by - 45, 12, 90);
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI*2); ctx.fill();
-      requestAnimationFrame(loop);
+    const ROSTER = [
+      { id:'mbappe', name:'Mbappé', full:'K. Mbappé', num:9, pos:'FV', pace:1.18, shot:1.18 },
+      { id:'haaland', name:'Haaland', full:'E. Haaland', num:19, pos:'FV', pace:1.10, shot:1.24 },
+      { id:'bellingham', name:'Bellingham', full:'J. Bellingham', num:5, pos:'OS', pace:1.07, shot:1.12 },
+      { id:'vinicius', name:'Vinícius', full:'Vinícius Jr.', num:7, pos:'SLK', pace:1.19, shot:1.10 },
+      { id:'arda', name:'Arda Güler', full:'Arda Güler', num:24, pos:'OS', pace:1.06, shot:1.15 },
+      { id:'yamal', name:'Yamal', full:'L. Yamal', num:10, pos:'SĞK', pace:1.14, shot:1.10 },
+      { id:'rodri', name:'Rodri', full:'Rodri', num:16, pos:'DOS', pace:0.99, shot:1.08 },
+      { id:'saliba', name:'Saliba', full:'W. Saliba', num:2, pos:'STP', pace:1.02, shot:0.96 },
+      { id:'gvardiol', name:'Gvardiol', full:'J. Gvardiol', num:4, pos:'DEF', pace:1.04, shot:0.98 },
+      { id:'alisson', name:'Alisson', full:'Alisson', num:1, pos:'KL', pace:0.95, shot:0.90 }
+    ];
+    const RIVAL_ROSTER = [
+      { name:'Salah', num:11, pace:1.14, shot:1.16 },
+      { name:'Pedri', num:8, pace:1.06, shot:1.05 },
+      { name:'Saka', num:7, pace:1.12, shot:1.11 },
+      { name:'Rüdiger', num:22, pace:1.03, shot:0.96 },
+      { name:'R. Dias', num:3, pace:1.00, shot:0.95 },
+      { name:'Courtois', num:1, pace:0.95, shot:0.90 }
+    ];
+    const TEAMS = {
+      blue: { name:'MAVİ YILDIZ', primary:'#0284c7', secondary:'#38bdf8', crowd:['#38bdf8','#0284c7','#818cf8','#f8fafc'] },
+      gold: { name:'ALTIN KARTAL', primary:'#d97706', secondary:'#fbbf24', crowd:['#fbbf24','#d97706','#f97316','#fef3c7'] }
+    };
+    const RIVAL = { name:'KIRMIZI FIRTINA', primary:'#dc2626', secondary:'#f87171', crowd:['#f87171','#dc2626','#fb7185','#fee2e2'] };
+    const state = { mode:'menu', teamKey:'blue', difficulty:'top', starId:'mbappe', matchDuration:150, elapsed:0, score1:0, score2:0, controlledIdx:0, goalTimer:0, bannerTimer:0, crowdBoost:0, netLeft:0, netRight:0 };
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const WORLD_W = 1200, WORLD_H = 700;
+    const PITCH_LEFT = 120, PITCH_RIGHT = 1080, PITCH_TOP = 115, PITCH_BOTTOM = 625;
+    const PITCH_W = PITCH_RIGHT - PITCH_LEFT, PITCH_H = PITCH_BOTTOM - PITCH_TOP;
+    const GOAL_H = 136, GOAL_TOP = PITCH_TOP + (PITCH_H - GOAL_H)/2, GOAL_BOTTOM = GOAL_TOP + GOAL_H, GOAL_DEPTH = 38;
+    let viewScale = 1, viewOffsetX = 0, viewOffsetY = 0;
+    function resizeCanvas(){
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      viewScale = Math.min(canvas.width / WORLD_W, canvas.height / WORLD_H);
+      viewOffsetX = (canvas.width - WORLD_W * viewScale) / 2;
+      viewOffsetY = (canvas.height - WORLD_H * viewScale) / 2;
     }
-    requestAnimationFrame(loop);
+    window.addEventListener('resize', resizeCanvas); resizeCanvas();
+    const fans = [];
+    for(let x=80; x<=WORLD_W-80; x+=24){ for(let r=0; r<3; r++){ fans.push({ x:x+(r%2)*8, y:26+r*22, phase:x*0.03+r, isHome:x<WORLD_W*0.55 }); } }
+    for(let x=90; x<=WORLD_W-90; x+=26){ fans.push({ x, y:WORLD_H-36, phase:x*0.04, isHome:x<WORLD_W*0.55 }); }
+    let players = [];
+    let ball = { x:WORLD_W/2, y:(PITCH_TOP+PITCH_BOTTOM)/2, vx:0, vy:0, radius:9, ownerIdx:-1, trail:[] };
+    function getSlots(team){
+      const midY = (PITCH_TOP + PITCH_BOTTOM)/2;
+      if(team===1) return [
+        { role:'FW', x:PITCH_LEFT+PITCH_W*0.68, y:midY },
+        { role:'LW', x:PITCH_LEFT+PITCH_W*0.58, y:PITCH_TOP+PITCH_H*0.24 },
+        { role:'RW', x:PITCH_LEFT+PITCH_W*0.58, y:PITCH_TOP+PITCH_H*0.76 },
+        { role:'CM', x:PITCH_LEFT+PITCH_W*0.43, y:midY },
+        { role:'CB', x:PITCH_LEFT+PITCH_W*0.22, y:midY },
+        { role:'GK', x:PITCH_LEFT+34, y:midY }
+      ];
+      return [
+        { role:'FW', x:PITCH_LEFT+PITCH_W*0.32, y:midY },
+        { role:'LW', x:PITCH_LEFT+PITCH_W*0.42, y:PITCH_TOP+PITCH_H*0.24 },
+        { role:'RW', x:PITCH_LEFT+PITCH_W*0.42, y:PITCH_TOP+PITCH_H*0.76 },
+        { role:'CM', x:PITCH_LEFT+PITCH_W*0.57, y:midY },
+        { role:'CB', x:PITCH_LEFT+PITCH_W*0.78, y:midY },
+        { role:'GK', x:PITCH_RIGHT-34, y:midY }
+      ];
+    }
+    function buildPlayers(keepCtrl=false){
+      const star = ROSTER.find(p=>p.id===state.starId) || ROSTER[0];
+      const hSlots = getSlots(1), aSlots = getSlots(2);
+      players = [];
+      hSlots.forEach((s,i)=>{
+        const ref = i===0 ? star : ROSTER[(i+1)%ROSTER.length];
+        players.push({ team:1, name:i===0?star.name:ref.name, num:i===0?star.num:ref.num, role:s.role, x:s.x, y:s.y, homeX:s.x, homeY:s.y, vx:0, vy:0, fx:1, fy:0, radius:15, pace:i===0?star.pace:ref.pace, shot:i===0?star.shot:ref.shot, cd:0, phase:i });
+      });
+      aSlots.forEach((s,i)=>{
+        const ref = RIVAL_ROSTER[i%RIVAL_ROSTER.length];
+        players.push({ team:2, name:ref.name, num:ref.num, role:s.role, x:s.x, y:s.y, homeX:s.x, homeY:s.y, vx:0, vy:0, fx:-1, fy:0, radius:15, pace:ref.pace, shot:ref.shot, cd:0, phase:i });
+      });
+      if(!keepCtrl) state.controlledIdx = 0;
+      ball.x = WORLD_W/2; ball.y = (PITCH_TOP+PITCH_BOTTOM)/2; ball.vx = 0; ball.vy = 0; ball.ownerIdx = -1; ball.trail = [];
+    }
+    const starGrid = document.getElementById('starGrid');
+    function renderStars(){
+      starGrid.innerHTML = '';
+      ROSTER.forEach(p=>{
+        const b = document.createElement('button');
+        b.type = 'button';
+        const sel = p.id === state.starId;
+        b.className = 'p-1.5 rounded-lg border text-left ' + (sel ? 'bg-sky-600/35 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300');
+        b.innerHTML = '<div class="text-[10px] font-black text-sky-300">#'+p.num+' '+p.pos+'</div><div class="text-xs font-extrabold truncate">'+p.name+'</div>';
+        b.onclick = ()=>{ state.starId = p.id; renderStars(); syncHud(); };
+        starGrid.appendChild(b);
+      });
+    }
+    function syncHud(){
+      const t = TEAMS[state.teamKey] || TEAMS.blue;
+      const st = ROSTER.find(p=>p.id===state.starId) || ROSTER[0];
+      document.getElementById('homeNameHud').textContent = t.name;
+      document.getElementById('awayNameHud').textContent = RIVAL.name;
+      document.getElementById('starBadge').textContent = 'Yıldız: '+st.full+' (#'+st.num+')';
+      document.querySelectorAll('.team-btn').forEach(btn=>{
+        const act = btn.dataset.team === state.teamKey;
+        btn.className = 'team-btn py-1.5 px-2 rounded-lg text-xs font-extrabold border ' + (act ? 'bg-sky-600 border-sky-300 text-white' : 'bg-slate-800 border-slate-700 text-slate-200');
+      });
+    }
+    function showBanner(title, sub, sec=1.8){
+      document.getElementById('bannerTitle').textContent = title;
+      document.getElementById('bannerSub').textContent = sub;
+      document.getElementById('goalBanner').classList.add('active');
+      state.bannerTimer = sec;
+    }
+    document.querySelectorAll('.team-btn').forEach(btn=>{ btn.onclick = ()=>{ state.teamKey = btn.dataset.team; syncHud(); }; });
+    document.getElementById('pauseBtn').onclick = ()=>{
+      const m = document.getElementById('menuModal');
+      if(state.mode==='playing'){ state.mode='paused'; document.getElementById('statusTag').textContent='DURAKLATILDI'; document.getElementById('resumeBtn').classList.remove('hidden'); m.classList.remove('hidden'); }
+      else if(state.mode==='paused'){ state.mode='playing'; m.classList.add('hidden'); }
+    };
+    document.getElementById('resumeBtn').onclick = ()=>{ state.mode='playing'; document.getElementById('menuModal').classList.add('hidden'); };
+    document.getElementById('startMatchBtn').onclick = ()=>{
+      state.difficulty = document.getElementById('difficultySelect').value;
+      state.matchDuration = Number(document.getElementById('durationSelect').value) || 150;
+      state.elapsed = 0; state.score1 = 0; state.score2 = 0;
+      document.getElementById('score1').textContent = '0';
+      document.getElementById('score2').textContent = '0';
+      buildPlayers(false); state.mode = 'playing';
+      document.getElementById('resumeBtn').classList.remove('hidden');
+      document.getElementById('menuModal').classList.add('hidden');
+      showBanner('SANTRFOR!', 'Maç başladı!', 1.2);
+    };
+    const keys = new Set();
+    let dashOn = false;
+    const joy = { x:0, y:0, active:false, id:null };
+    const joyBase = document.getElementById('joyBase'), joyStick = document.getElementById('joyStick');
+    function setJoy(e){
+      const r = joyBase.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+      const maxR = r.width*0.42, d = Math.hypot(dx,dy);
+      if(d<4){ joy.x=0; joy.y=0; joyStick.style.transform='translate(0px,0px)'; return; }
+      const c = Math.min(d,maxR), ang = Math.atan2(dy,dx);
+      joy.x = (Math.cos(ang)*c)/maxR; joy.y = (Math.sin(ang)*c)/maxR;
+      joyStick.style.transform = 'translate('+(joy.x*30)+'px,'+(joy.y*30)+'px)';
+    }
+    joyBase.onpointerdown = (e)=>{ e.stopPropagation(); joyBase.setPointerCapture(e.pointerId); joy.active=true; joy.id=e.pointerId; setJoy(e); };
+    joyBase.onpointermove = (e)=>{ if(joy.active && e.pointerId===joy.id) setJoy(e); };
+    const endJoy = (e)=>{ if(!e || e.pointerId===joy.id){ joy.active=false; joy.id=null; joy.x=0; joy.y=0; joyStick.style.transform='translate(0px,0px)'; } };
+    joyBase.onpointerup = endJoy; joyBase.onpointercancel = endJoy;
+    function getMove(){
+      let mx = joy.x, my = joy.y;
+      if(keys.has('arrowleft')||keys.has('a')) mx -= 1;
+      if(keys.has('arrowright')||keys.has('d')) mx += 1;
+      if(keys.has('arrowup')||keys.has('w')) my -= 1;
+      if(keys.has('arrowdown')||keys.has('s')) my += 1;
+      const l = Math.hypot(mx,my); if(l>1){ mx/=l; my/=l; }
+      return { x:mx, y:my };
+    }
+    function doSwitch(){
+      let best = state.controlledIdx, bd = Infinity;
+      for(let i=0; i<6; i++){ if(i===state.controlledIdx) continue; const d = Math.hypot(players[i].x-ball.x, players[i].y-ball.y); if(d<bd){ bd=d; best=i; } }
+      state.controlledIdx = best;
+    }
+    function doPass(){
+      const p = players[state.controlledIdx]; if(!p) return;
+      if(ball.ownerIdx === state.controlledIdx){
+        let mate = null, bestS = -Infinity, mateIdx = -1;
+        for(let i=0; i<6; i++){ if(i===state.controlledIdx) continue; const m = players[i]; const d = Math.hypot(m.x-p.x, m.y-p.y); if(d<35) continue; const sc = (m.x-p.x)*0.4 - Math.abs(d-210)*0.25; if(sc>bestS){ bestS=sc; mate=m; mateIdx=i; } }
+        if(mate){ const dx=mate.x-ball.x, dy=mate.y-ball.y, d=Math.max(1,Math.hypot(dx,dy)); ball.vx=(dx/d)*540; ball.vy=(dy/d)*540; ball.ownerIdx=-1; p.cd=0.25; if(mateIdx!==-1) state.controlledIdx=mateIdx; }
+      } else {
+        const dx=ball.x-p.x, dy=ball.y-p.y, d=Math.max(1,Math.hypot(dx,dy)); p.vx=(dx/d)*340; p.vy=(dy/d)*340;
+        if(d<34 && ball.ownerIdx>=6){ ball.ownerIdx=state.controlledIdx; p.cd=0.2; }
+      }
+    }
+    function doShoot(){
+      const p = players[state.controlledIdx]; if(!p || ball.ownerIdx!==state.controlledIdx) return;
+      const mv = getMove();
+      let ax = (mv.x!==0||mv.y!==0)?mv.x:p.fx, ay = (mv.x!==0||mv.y!==0)?mv.y:p.fy;
+      const gy = GOAL_TOP + GOAL_H*(0.25+Math.random()*0.5), gdx = PITCH_RIGHT-ball.x, gdy = gy-ball.y, gd = Math.max(1,Math.hypot(gdx,gdy));
+      if(ax<=0.1){ ax=gdx/gd; ay=gdy/gd; } else { const al=Math.max(1,Math.hypot(ax,ay)); ax=ax/al*0.65+gdx/gd*0.35; ay=ay/al*0.65+gdy/gd*0.35; const bl=Math.max(1,Math.hypot(ax,ay)); ax/=bl; ay/=bl; }
+      ball.vx = ax*720*(p.shot||1); ball.vy = ay*720*(p.shot||1); ball.ownerIdx = -1; p.cd = 0.35;
+    }
+    document.getElementById('btnDash').onpointerdown = (e)=>{ e.stopPropagation(); dashOn=true; };
+    document.getElementById('btnDash').onpointerup = ()=>{ dashOn=false; };
+    document.getElementById('btnSwitch').onclick = (e)=>{ e.stopPropagation(); if(state.mode==='playing') doSwitch(); };
+    document.getElementById('btnPass').onclick = (e)=>{ e.stopPropagation(); if(state.mode==='playing') doPass(); };
+    document.getElementById('btnShoot').onclick = (e)=>{ e.stopPropagation(); if(state.mode==='playing') doShoot(); };
+    window.addEventListener('keydown', (e)=>{ const k=e.key.toLowerCase(); keys.add(k); if(k==='shift') dashOn=true; if(state.mode==='playing'){ if(k==='q') doSwitch(); if(k==='j'||k===' ') doPass(); if(k==='k'||k==='enter') doShoot(); } });
+    window.addEventListener('keyup', (e)=>{ const k=e.key.toLowerCase(); keys.delete(k); if(k==='shift') dashOn=false; });
+    function step(dt){
+      if(state.bannerTimer>0){ state.bannerTimer=Math.max(0,state.bannerTimer-dt); if(state.bannerTimer===0) document.getElementById('goalBanner').classList.remove('active'); }
+      if(state.crowdBoost>0) state.crowdBoost=Math.max(0,state.crowdBoost-dt*0.45);
+      if(state.netLeft>0) state.netLeft=Math.max(0,state.netLeft-dt*1.4);
+      if(state.netRight>0) state.netRight=Math.max(0,state.netRight-dt*1.4);
+      if(state.mode==='goal'){ state.goalTimer-=dt; ball.vx*=0.92; ball.vy*=0.92; ball.x+=ball.vx*dt; ball.y+=ball.vy*dt; if(state.goalTimer<=0){ buildPlayers(true); state.mode='playing'; showBanner('SANTRFOR!','Yeniden başladı',1.0); } return; }
+      if(state.mode!=='playing') return;
+      state.elapsed += dt;
+      const rem = Math.max(0, Math.ceil(state.matchDuration - state.elapsed));
+      document.getElementById('clockText').textContent = String(Math.floor(rem/60)).padStart(2,'0')+':'+String(rem%60).padStart(2,'0');
+      if(state.elapsed >= state.matchDuration){ state.mode='ended'; showBanner('MAÇ SONU', state.score1+' - '+state.score2, 2.0); return; }
+      const diff = state.difficulty==='regular'?0.78:(state.difficulty==='superstar'?1.12:0.96);
+      const mv = getMove();
+      for(let i=0; i<players.length; i++){
+        const p = players[i]; if(p.cd>0) p.cd=Math.max(0,p.cd-dt);
+        let tvx=0, tvy=0; const sp=(p.role==='GK'?175:235)*p.pace*(p.team===2?diff:1);
+        if(i===state.controlledIdx){ const dm=dashOn?1.32:1.0; tvx=mv.x*sp*dm; tvy=mv.y*sp*dm; }
+        else if(p.role==='GK'){ const gx=p.team===1?PITCH_LEFT+34:PITCH_RIGHT-34; const gy=Math.max(GOAL_TOP+12,Math.min(GOAL_BOTTOM-12,ball.y)); tvx=(gx-p.x)*4.2; tvy=(gy-p.y)*3.4; }
+        else if(p.team===1){ const dx=p.homeX+(ball.x-WORLD_W*0.5)*0.3-p.x, dy=p.homeY+(ball.y-(PITCH_TOP+PITCH_H/2))*0.25-p.y, d=Math.hypot(dx,dy); if(d>8){ tvx=(dx/d)*sp*0.8; tvy=(dy/d)*sp*0.8; } }
+        else {
+          if(ball.ownerIdx>=6){ const dx=PITCH_LEFT-p.x, dy=(GOAL_TOP+GOAL_H/2+Math.sin(state.elapsed*2+i)*32)-p.y, d=Math.max(1,Math.hypot(dx,dy)); tvx=(dx/d)*sp*0.95; tvy=(dy/d)*sp*0.95; if(p.x<PITCH_LEFT+320 && p.cd<=0 && Math.random()<dt*1.4*diff){ const sx=PITCH_LEFT-ball.x, sy=(GOAL_TOP+GOAL_H/2)-ball.y, sd=Math.max(1,Math.hypot(sx,sy)); ball.vx=(sx/sd)*600*diff; ball.vy=(sy/sd)*600*diff; ball.ownerIdx=-1; p.cd=0.6; } }
+          else { const dx=ball.x-p.x, dy=ball.y-p.y, d=Math.max(1,Math.hypot(dx,dy)); tvx=(dx/d)*sp*0.85; tvy=(dy/d)*sp*0.85; }
+        }
+        p.vx += (tvx-p.vx)*Math.min(1,dt*11); p.vy += (tvy-p.vy)*Math.min(1,dt*11);
+        p.x = Math.max(PITCH_LEFT+14, Math.min(PITCH_RIGHT-14, p.x+p.vx*dt));
+        p.y = Math.max(PITCH_TOP+14, Math.min(PITCH_BOTTOM-14, p.y+p.vy*dt));
+        const sn = Math.hypot(p.vx,p.vy); if(sn>12){ p.fx=p.vx/sn; p.fy=p.vy/sn; p.phase+=sn*dt*0.045; }
+      }
+      if(ball.ownerIdx!==-1 && players[ball.ownerIdx]){ const o=players[ball.ownerIdx]; ball.x=o.x+o.fx*(o.radius+ball.radius-2); ball.y=o.y+o.fy*(o.radius+ball.radius-2)+3; ball.vx=o.vx; ball.vy=o.vy; }
+      else { ball.x+=ball.vx*dt; ball.y+=ball.vy*dt; const fr=Math.pow(0.22,dt); ball.vx*=fr; ball.vy*=fr; for(let i=0;i<players.length;i++){ const p=players[i]; if(p.cd<=0 && Math.hypot(ball.x-p.x,ball.y-p.y)<=p.radius+ball.radius+4 && ball.ownerIdx===-1){ ball.ownerIdx=i; if(p.team===1) state.controlledIdx=i; break; } } }
+      if(Math.hypot(ball.vx,ball.vy)>360){ ball.trail.push({x:ball.x,y:ball.y,a:0.5}); if(ball.trail.length>10) ball.trail.shift(); }
+      for(let t=ball.trail.length-1;t>=0;t--){ ball.trail[t].a-=dt*2.2; if(ball.trail[t].a<=0) ball.trail.splice(t,1); }
+      if(ball.y>GOAL_TOP && ball.y<GOAL_BOTTOM){
+        if(ball.x-ball.radius<=PITCH_LEFT){ state.score2++; document.getElementById('score2').textContent=String(state.score2); state.mode='goal'; state.goalTimer=2.0; state.crowdBoost=1; state.netLeft=1; ball.ownerIdx=-1; ball.vx*=0.2; ball.vy*=0.2; showBanner('GOL!',RIVAL.name+' golü!',1.9); return; }
+        if(ball.x+ball.radius>=PITCH_RIGHT){ state.score1++; document.getElementById('score1').textContent=String(state.score1); state.mode='goal'; state.goalTimer=2.0; state.crowdBoost=1; state.netRight=1; ball.ownerIdx=-1; ball.vx*=0.2; ball.vy*=0.2; showBanner('GOL!','Muhteşem gol!',1.9); return; }
+      }
+      if(ball.y-ball.radius<PITCH_TOP){ ball.y=PITCH_TOP+ball.radius; ball.vy=Math.abs(ball.vy)*0.72; } else if(ball.y+ball.radius>PITCH_BOTTOM){ ball.y=PITCH_BOTTOM-ball.radius; ball.vy=-Math.abs(ball.vy)*0.72; }
+      if(ball.x-ball.radius<PITCH_LEFT){ ball.x=PITCH_LEFT+ball.radius; ball.vx=Math.abs(ball.vx)*0.65; } else if(ball.x+ball.radius>PITCH_RIGHT){ ball.x=PITCH_RIGHT-ball.radius; ball.vx=-Math.abs(ball.vx)*0.65; }
+    }
+    function draw(){
+      ctx.save(); ctx.fillStyle='#050a14'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.translate(viewOffsetX,viewOffsetY); ctx.scale(viewScale,viewScale);
+      const ht = TEAMS[state.teamKey] || TEAMS.blue;
+      ctx.fillStyle='#0b1324'; ctx.fillRect(30,8,WORLD_W-60,WORLD_H-16);
+      for(let i=0;i<fans.length;i++){ const f=fans[i], pal=f.isHome?ht.crowd:RIVAL.crowd, hop=Math.abs(Math.sin(performance.now()*0.004*(4.5+state.crowdBoost*9)+f.phase))*(3+state.crowdBoost*5); ctx.fillStyle=pal[i%pal.length]; ctx.beginPath(); ctx.arc(f.x,f.y-hop,5.5,0,Math.PI*2); ctx.fill(); }
+      const sw = PITCH_W/12; for(let s=0;s<12;s++){ ctx.fillStyle=s%2===0?'#15803d':'#166534'; ctx.fillRect(PITCH_LEFT+s*sw,PITCH_TOP,sw+0.5,PITCH_H); }
+      ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=3; ctx.strokeRect(PITCH_LEFT,PITCH_TOP,PITCH_W,PITCH_H);
+      ctx.beginPath(); ctx.moveTo(WORLD_W/2,PITCH_TOP); ctx.lineTo(WORLD_W/2,PITCH_BOTTOM); ctx.stroke();
+      ctx.beginPath(); ctx.arc(WORLD_W/2,(PITCH_TOP+PITCH_BOTTOM)/2,74,0,Math.PI*2); ctx.stroke();
+      ctx.strokeRect(PITCH_LEFT,PITCH_TOP+(PITCH_H-290)/2,148,290); ctx.strokeRect(PITCH_RIGHT-148,PITCH_TOP+(PITCH_H-290)/2,148,290);
+      const lb=state.netLeft*14, rb=state.netRight*14;
+      ctx.fillStyle='rgba(255,255,255,0.16)'; ctx.fillRect(PITCH_LEFT-GOAL_DEPTH-lb,GOAL_TOP,GOAL_DEPTH+lb,GOAL_H); ctx.fillRect(PITCH_RIGHT,GOAL_TOP,GOAL_DEPTH+rb,GOAL_H);
+      ctx.strokeStyle='#ffffff'; ctx.lineWidth=3.5; ctx.strokeRect(PITCH_LEFT-GOAL_DEPTH-lb,GOAL_TOP,GOAL_DEPTH+lb,GOAL_H); ctx.strokeRect(PITCH_RIGHT,GOAL_TOP,GOAL_DEPTH+rb,GOAL_H);
+      for(const tr of ball.trail){ ctx.fillStyle='rgba(255,255,255,'+(tr.a*0.45)+')'; ctx.beginPath(); ctx.arc(tr.x,tr.y,ball.radius*0.85,0,Math.PI*2); ctx.fill(); }
+      for(let i=0;i<players.length;i++){
+        const p=players[i], ctrl=i===state.controlledIdx, pal=p.team===1?ht:RIVAL, bob=Math.abs(Math.sin(p.phase))*2.5;
+        if(ctrl){ ctx.strokeStyle='#38bdf8'; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(p.x,p.y+11,20,11,0,0,Math.PI*2); ctx.stroke(); ctx.strokeStyle='rgba(56,189,248,0.75)'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+p.fx*36,p.y+p.fy*36); ctx.stroke(); }
+        ctx.fillStyle='rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(p.x,p.y+12,13,6,0,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle=pal.primary; ctx.beginPath(); ctx.arc(p.x,p.y-bob,p.radius,0,Math.PI*2); ctx.fill(); ctx.strokeStyle=pal.secondary; ctx.lineWidth=2.5; ctx.stroke();
+        ctx.fillStyle='#ffffff'; ctx.font='900 10px Inter,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(p.num),p.x,p.y-bob+0.5);
+        ctx.fillStyle=ctrl?'#7dd3fc':'rgba(248,250,252,0.85)'; ctx.font='700 10px Inter,sans-serif'; ctx.fillText(p.name,p.x,p.y-p.radius-8-bob);
+      }
+      ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.radius,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#0f172a'; ctx.lineWidth=2; ctx.stroke();
+      ctx.restore();
+    }
+    let last=performance.now(); function loop(now){ const dt=Math.min(0.05,Math.max(0.001,(now-last)/1000)); last=now; step(dt); draw(); requestAnimationFrame(loop); }
+    renderStars(); syncHud(); buildPlayers(false); requestAnimationFrame(loop);
   </script>
 </body>
 </html>
