@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>eArena Futbol Menajerliği</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+    .card {
+      max-width: 480px;
+      margin: 0 auto;
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 12px;
+    }
+    button {
+      background: #16a34a;
+      color: #ffffff;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: 16px;
+      margin: 8px 4px;
+      cursor: pointer;
+    }
+    .stats {
+      margin-top: 16px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>eArena Menajer</h1>
+    <p id="status">Yeni sezon başladı! Kadronu yönet ve maç kazan.</p>
+    <button onclick="playMatch()">Maç Yap</button>
+    <button onclick="trainTeam()">Antrenman Yap</button>
+    <div class="stats">
+      <div>Hafta: <span id="week">1</span></div>
+      <div>Puan: <span id="points">0</span></div>
+      <div>Takım Gücü: <span id="power">70</span></div>
+      <div>Bütçe: <span id="budget">1000</span>€</div>
+    </div>
+  </div>
+
+  <script>
+    let week = 1;
+    let points = 0;
+    let power = 70;
+    let budget = 1000;
+
+    function updateUI() {
+      document.getElementById("week").textContent = week;
+      document.getElementById("points").textContent = points;
+      document.getElementById("power").textContent = power;
+      document.getElementById("budget").textContent = budget;
+    }
+
+    function playMatch() {
+      const rivalPower = Math.floor(Math.random() * 25) + 60;
+      week += 1;
+      if (power >= rivalPower) {
+        points += 3;
+        budget += 250;
+        document.getElementById("status").textContent =
+          "Kazandın! (Gücün " + power + " vs Rakip " + rivalPower + ")";
+      } else {
+        points += 1;
+        budget += 100;
+        document.getElementById("status").textContent =
+          "Berabere / Zor maç! (Gücün " + power + " vs Rakip " + rivalPower + ")";
+      }
+      updateUI();
+    }
+
+    function trainTeam() {
+      if (budget < 150) {
+        document.getElementById("status").textContent = "Antrenman için yeterli bütçe yok.";
+        return;
+      }
+      budget -= 150;
+      power += 2;
+      document.getElementById("status").textContent = "Antrenman tamamlandı! Takım gücü +2 arttı.";
+      updateUI();
+    }
+  </script>
+</body>
+</html>
