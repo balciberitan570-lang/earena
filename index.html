@@ -7,7 +7,7 @@
     :root { --bg: #050a14; --panel: rgba(11, 18, 34, 0.95); --text: #f8fafc; }
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: radial-gradient(circle at top, #0f1c36 0%, var(--bg) 72%); color: var(--text); font-family: 'Inter', system-ui, -apple-system, sans-serif; }
-    .app-shell { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; }
+    .app-shell { display: flex; flex-direction: column; width: 100vw; height: 100dvh; overflow: hidden; }
     .hud-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; padding: 0.42rem 0.7rem; background: linear-gradient(90deg, rgba(7, 13, 27, 0.97), rgba(15, 25, 48, 0.97), rgba(7, 13, 27, 0.97)); border-bottom: 1px solid rgba(148, 163, 184, 0.2); z-index: 20; flex-shrink: 0; }
     .scoreboard { display: flex; align-items: center; gap: 0.45rem; background: rgba(2, 6, 23, 0.9); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 0.75rem; padding: 0.22rem 0.6rem; }
     .score-num { font-weight: 900; font-size: clamp(0.92rem, 2.4vw, 1.15rem); padding: 0.08rem 0.45rem; border-radius: 0.45rem; background: rgba(255, 255, 255, 0.08); min-width: 1.7rem; text-align: center; }
@@ -20,11 +20,11 @@
     .overlay-modal { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 0.75rem; background: rgba(3, 7, 18, 0.82); backdrop-filter: blur(8px); overflow-y: auto; }
     .overlay-modal.hidden { display: none; }
     .modal-panel { width: 100%; max-width: 760px; max-height: 92vh; overflow-y: auto; background: var(--panel); border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 1.25rem; padding: 1.1rem; }
-    .touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 15; display: flex; justify-content: space-between; align-items: flex-end; padding: 0.8rem 1rem 1.05rem 1rem; }
-    .joy-base { pointer-events: auto; position: relative; width: 112px; height: 112px; border-radius: 9999px; background: rgba(15, 23, 42, 0.58); border: 2px solid rgba(255, 255, 255, 0.26); box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45); }
-    .joy-stick { position: absolute; top: 50%; left: 50%; width: 46px; height: 46px; margin-top: -23px; margin-left: -23px; border-radius: 9999px; background: radial-gradient(circle at 30% 30%, #7dd3fc, #0284c7); border: 2px solid rgba(255, 255, 255, 0.8); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); transition: transform 0.04s linear; }
-    .action-pad { pointer-events: auto; display: grid; grid-template-columns: repeat(2, 62px); gap: 0.55rem; }
-    .pad-btn { width: 62px; height: 62px; border-radius: 9999px; font-weight: 900; font-size: 0.82rem; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px solid rgba(255, 255, 255, 0.35); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4); }
+    .touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 15; display: flex; justify-content: space-between; align-items: flex-end; padding: 0.7rem 0.85rem calc(1.35rem + env(safe-area-inset-bottom, 0px)) 0.85rem; }
+    .joy-base { pointer-events: auto; position: relative; width: 100px; height: 100px; border-radius: 9999px; background: rgba(15, 23, 42, 0.58); border: 2px solid rgba(255, 255, 255, 0.26); box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45); }
+    .joy-stick { position: absolute; top: 50%; left: 50%; width: 42px; height: 42px; margin-top: -21px; margin-left: -21px; border-radius: 9999px; background: radial-gradient(circle at 30% 30%, #7dd3fc, #0284c7); border: 2px solid rgba(255, 255, 255, 0.8); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); transition: transform 0.04s linear; }
+    .action-pad { pointer-events: auto; display: grid; grid-template-columns: repeat(2, 56px); gap: 0.48rem; }
+    .pad-btn { width: 56px; height: 56px; border-radius: 9999px; font-weight: 900; font-size: 0.76rem; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px solid rgba(255, 255, 255, 0.35); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4); }
     .pad-btn:active { transform: scale(0.92); }
   </style>
 </head>
@@ -143,7 +143,7 @@
     const WORLD_W = 1240, WORLD_H = 720, PITCH_LEFT = 115, PITCH_RIGHT = 1125, PITCH_TOP = 118, PITCH_BOTTOM = 640;
     const PITCH_W = PITCH_RIGHT - PITCH_LEFT, PITCH_H = PITCH_BOTTOM - PITCH_TOP, GOAL_H = 140, GOAL_TOP = PITCH_TOP + (PITCH_H - GOAL_H) / 2, GOAL_BOTTOM = GOAL_TOP + GOAL_H, GOAL_DEPTH = 40;
     let viewScale = 1, viewOffsetX = 0, viewOffsetY = 0;
-    function resizeCanvas() { const rect = canvas.getBoundingClientRect(); const dpr = Math.min(window.devicePixelRatio || 1, 2); canvas.width = Math.max(1, Math.floor(rect.width * dpr)); canvas.height = Math.max(1, Math.floor(rect.height * dpr)); viewScale = Math.min(canvas.width / WORLD_W, canvas.height / WORLD_H); viewOffsetX = (canvas.width - WORLD_W * viewScale) / 2; viewOffsetY = (canvas.height - WORLD_H * viewScale) / 2; }
+    function resizeCanvas() { const rect = canvas.getBoundingClientRect(); const dpr = Math.min(window.devicePixelRatio || 1, 2); canvas.width = Math.max(1, Math.floor(rect.width * dpr)); canvas.height = Math.max(1, Math.floor(rect.height * dpr)); const isPortrait = rect.height > rect.width * 1.15; const targetW = isPortrait ? 1040 : WORLD_W; const targetH = isPortrait ? 520 : WORLD_H; const centerX = isPortrait ? WORLD_W / 2 : WORLD_W / 2; const centerY = isPortrait ? (PITCH_TOP + PITCH_BOTTOM) / 2 : WORLD_H / 2; viewScale = Math.min(canvas.width / targetW, canvas.height / targetH); viewOffsetX = canvas.width / 2 - centerX * viewScale; viewOffsetY = canvas.height / 2 - centerY * viewScale; }
     window.addEventListener("resize", resizeCanvas); resizeCanvas();
     const fans = [];
     for (let x = 75; x <= WORLD_W - 75; x += 20) { for (let row = 0; row < 3; row++) { fans.push({ x: x + (row % 2) * 8, y: 26 + row * 22, phase: x * 0.03 + row * 0.9, isHome: x < WORLD_W * 0.55 }); } }
@@ -171,7 +171,7 @@
     const keys = new Set(); const joyInput = { x: 0, y: 0, active: false, pointerId: null }; let dashActive = false;
     window.addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault(); keys.add(k); if (k === "shift") dashActive = true; if (state.mode === "playing") { if (k === "q") switchControlledPlayer(); if (k === "j" || k === " ") triggerPassOrPress(); if (k === "k" || k === "enter") triggerShoot(); } });
     window.addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === "shift") dashActive = false; });
-    function handleJoystickMove(e) { const rect = ui.joyBase.getBoundingClientRect(); const dx = e.clientX - (rect.left + rect.width / 2), dy = e.clientY - (rect.top + rect.height / 2); const maxR = rect.width * 0.42, dist = Math.hypot(dx, dy); if (dist < 4) { joyInput.x = 0; joyInput.y = 0; ui.joyStick.style.transform = "translate(0px, 0px)"; return; } const clamped = Math.min(dist, maxR), angle = Math.atan2(dy, dx); joyInput.x = (Math.cos(angle) * clamped) / maxR; joyInput.y = (Math.sin(angle) * clamped) / maxR; ui.joyStick.style.transform = `translate(${joyInput.x * 32}px, ${joyInput.y * 32}px)`; }
+    function handleJoystickMove(e) { const rect = ui.joyBase.getBoundingClientRect(); const dx = e.clientX - (rect.left + rect.width / 2), dy = e.clientY - (rect.top + rect.height / 2); const maxR = rect.width * 0.42, dist = Math.hypot(dx, dy); if (dist < 4) { joyInput.x = 0; joyInput.y = 0; ui.joyStick.style.transform = "translate(0px, 0px)"; return; } const clamped = Math.min(dist, maxR), angle = Math.atan2(dy, dx); joyInput.x = (Math.cos(angle) * clamped) / maxR; joyInput.y = (Math.sin(angle) * clamped) / maxR; ui.joyStick.style.transform = `translate(${joyInput.x * 28}px, ${joyInput.y * 28}px)`; }
     ui.joyBase.addEventListener("pointerdown", (e) => { e.stopPropagation(); ui.joyBase.setPointerCapture(e.pointerId); joyInput.active = true; joyInput.pointerId = e.pointerId; handleJoystickMove(e); });
     ui.joyBase.addEventListener("pointermove", (e) => { if (joyInput.active && e.pointerId === joyInput.pointerId) handleJoystickMove(e); });
     const releaseJoy = (e) => { if (!e || joyInput.pointerId === null || e.pointerId === joyInput.pointerId) { joyInput.active = false; joyInput.pointerId = null; joyInput.x = 0; joyInput.y = 0; ui.joyStick.style.transform = "translate(0px, 0px)"; } };
